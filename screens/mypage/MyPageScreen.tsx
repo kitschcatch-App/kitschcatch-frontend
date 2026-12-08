@@ -5,8 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import NextIcon from '../../assets/next.svg';
 import StarIcon from '../../assets/star.svg';
 import SettingIcon from '../../assets/setting.svg';
-import SalesDetailsIcon from '../../assets/sales_details.svg';
-import PurchaseDetailsIcon from '../../assets/purchase_details.svg';
 import BottomNav from '../../components/BottomNav';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
@@ -141,11 +139,11 @@ const MyPageScreen = ({ navigation }: Props) => {
                         <Text style={styles.menuLabel}>관심목록</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => navigation.navigate('SalesHistory')}>
-                        <SalesDetailsIcon width={28} height={28} />
+                        <Image source={require('../../assets/sales_details.webp')} style={styles.historyIcon} resizeMode="contain" />
                         <Text style={styles.menuLabel}>판매내역</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => navigation.navigate('PurchaseHistory')}>
-                        <PurchaseDetailsIcon width={28} height={28} />
+                        <Image source={require('../../assets/purchase_details.webp')} style={styles.historyIcon} resizeMode="contain" />
                         <Text style={styles.menuLabel}>구매내역</Text>
                     </TouchableOpacity>
                 </View>

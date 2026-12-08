@@ -92,6 +92,16 @@ android {
             naverMapClientId: project.env.get("NAVER_MAP_CLIENT_ID") ?: "",
         ]
     }
+    // ABI별 APK 분리: 4개 아키텍처 네이티브 라이브러리를 한 APK에 싣지 않고 기기별로 나눈다.
+    // 배포는 실기기 대부분이 쓰는 arm64-v8a APK를 사용 (x86/x86_64는 에뮬레이터용)
+    splits {
+        abi {
+            enable true
+            reset()
+            include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            universalApk false
+        }
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')

@@ -11,6 +11,10 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.white,
   },
+  logoutImage: {
+    width: 170,
+    height: 112,
+  },
   content: {
     flex: 1,
     alignItems: 'center',
