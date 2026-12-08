@@ -118,6 +118,10 @@ export const styles = StyleSheet.create({
   emptyImage: {
     marginBottom: 16,
   },
+  emptyChatImage: {
+    width: 192,
+    height: 160,
+  },
   emptyTitle: {
     fontSize: 16,
     fontFamily: typography.SB,

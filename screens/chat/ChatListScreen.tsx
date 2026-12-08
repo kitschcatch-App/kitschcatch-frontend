@@ -3,7 +3,7 @@
  * 역할: 사용자가 참여 중인 채팅방 목록을 최근 메시지 순으로 보여주는 화면입니다.
  */
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRefreshControl } from '../../hooks/useRefreshControl';
 import { useFocusEffect } from '@react-navigation/native';
@@ -13,7 +13,6 @@ import BottomNav from '../../components/BottomNav';
 import BouncingView from '../../components/BouncingView';
 import ConfirmView from '../../components/ConfirmView';
 import SuccessView from '../../components/SuccessView';
-import ChatIcon from '../../assets/chat.svg';
 import { styles } from './ChatListScreen.styles';
 import { chatAPI } from '../../api/apiClient';
 import { MOCK_CHAT_ROOMS, mockDelay } from '../../api/mockData';
@@ -53,7 +52,7 @@ const deletedRoomIds = new Set<number>();
 // 빈 상태 아이콘: 마운트 시 한 번 위로 튀어 오름
 const BouncingChatIcon = () => (
   <BouncingView style={styles.emptyImage}>
-    <ChatIcon width={192} height={160} />
+    <Image source={require('../../assets/chat.webp')} style={styles.emptyChatImage} />
   </BouncingView>
 );
 
