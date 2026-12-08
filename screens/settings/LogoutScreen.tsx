@@ -3,14 +3,13 @@
  * 역할: 로그아웃 여부를 확인하고, 로그아웃 완료 시 로그인 화면으로 이동시키는 화면입니다.
  */
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/RootNavigator';
 import { styles } from './LogoutScreen.styles';
 import ScreenHeader from '../../components/ScreenHeader';
 import SuccessView from '../../components/SuccessView';
-import LogoutImage from '../../assets/logout.svg';
 import { authAPI } from '../../api/apiClient';
 import { useMockMode } from '../../contexts/MockModeContext';
 import { clearSession } from '../../utils/clearSession';
@@ -45,7 +44,7 @@ const LogoutScreen = ({ navigation }: Props) => {
       <ScreenHeader title="로그아웃" onBack={() => navigation.goBack()} />
 
       <View style={styles.content}>
-        <LogoutImage width={170} height={112} />
+        <Image source={require('../../assets/logout.webp')} style={styles.logoutImage} />
         <Text style={styles.title}>로그아웃을 하시겠습니까?</Text>
         <Text style={styles.description}>로그아웃 후 다시 로그인해야 서비스를 이용할 수 있어요.</Text>
 

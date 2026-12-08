@@ -151,6 +151,10 @@ export const styles = StyleSheet.create({
     width: 25,
     height: 25,
   },
+  historyIcon: {
+    width: 28,
+    height: 28,
+  },
   menuLabel: {
     marginTop: 4,
     fontFamily: typography.M,

@@ -8,6 +8,7 @@ import {
   Text,
   TouchableOpacity,
   Image,
+  ImageSourcePropType,
   FlatList,
   ScrollView,
   Dimensions,
@@ -25,10 +26,6 @@ import KitschcatchIcon from '../../assets/kitschcatch.svg';
 import AlarmIcon from '../../assets/alarm.svg';
 import SearchIcon from '../../assets/search.svg';
 import NextIcon from '../../assets/next.svg';
-import Banner1 from '../../assets/banner1.svg';
-import Banner2 from '../../assets/banner2.svg';
-import Banner3 from '../../assets/banner3.svg';
-import Banner4 from '../../assets/banner4.svg';
 import FloatingAddButton from '../../components/FloatingAddButton';
 import AnimationLogo1 from '../../assets/animation_logo_1.svg';
 import AnimationLogo2 from '../../assets/animation_logo_2.svg';
@@ -57,9 +54,14 @@ import { styles } from './HomeScreen.styles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-// 배너 이미지
-const BANNER_IMAGES = [Banner1, Banner2, Banner3, Banner4];
-// 배너 SVG 원본 비율 (390x240) — 화면 폭에 맞춰 높이를 비례 계산
+// 배너 이미지 (WebP 래스터 — SVG에 base64 PNG를 넣으면 JS 번들에 그대로 포함되므로 이미지 파일로 둔다)
+const BANNER_IMAGES: ImageSourcePropType[] = [
+  require('../../assets/banner1.webp'),
+  require('../../assets/banner2.webp'),
+  require('../../assets/banner3.webp'),
+  require('../../assets/banner4.webp'),
+];
+// 배너 원본 비율 (390x240) — 화면 폭에 맞춰 높이를 비례 계산
 const BANNER_RATIO = 240 / 390;
 
 const INITIAL_BANNER_WIDTH = Dimensions.get('window').width;
@@ -207,7 +209,7 @@ const HomeScreen = ({ navigation }: Props) => {
   const { isMockMode } = useMockMode();
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
   const [bannerWidth, setBannerWidth] = useState(INITIAL_BANNER_WIDTH);
-  const bannerListRef = useRef<FlatList<React.ComponentType<SvgProps>>>(null);
+  const bannerListRef = useRef<FlatList<ImageSourcePropType>>(null);
   const scrollRef = useRef<ScrollView>(null);
   const bannerWidthRef = useRef(INITIAL_BANNER_WIDTH);
   const [selectedProductCategory, setSelectedProductCategory] = useState('ALL');
@@ -442,8 +444,8 @@ const HomeScreen = ({ navigation }: Props) => {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={handleBannerScrollEnd}
-              renderItem={({ item: BannerSvg }) => (
-                <BannerSvg width={bannerWidth} height={bannerWidth * BANNER_RATIO} />
+              renderItem={({ item }) => (
+                <Image source={item} style={{ width: bannerWidth, height: bannerWidth * BANNER_RATIO }} />
               )}
             />
             <View style={styles.bannerPagination}>

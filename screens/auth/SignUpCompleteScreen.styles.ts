@@ -41,6 +41,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  checkImage: {
+    width: 148,
+    height: 90,
+  },
   completeText: {
     fontSize: 24,
     fontFamily: typography.SB,
