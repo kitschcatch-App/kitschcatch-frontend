@@ -8,3 +8,6 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# react-native-config가 Class.forName으로 읽는다. 없으면 R8이 제거해 API_BASE_URL 등 환경변수가 전부 비게 된다.
+-keep class com.kitschcatch.BuildConfig { *; }

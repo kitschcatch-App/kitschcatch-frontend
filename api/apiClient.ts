@@ -76,6 +76,8 @@ apiClient.interceptors.response.use(
     }
 
     if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
       // 이미 갱신 중이면 대기열에 추가 후 갱신 완료 시 재시도
       if (isRefreshing) {
         return new Promise<string>((resolve, reject) => {
@@ -86,10 +88,18 @@ apiClient.interceptors.response.use(
         });
       }
 
-      originalRequest._retry = true;
       isRefreshing = true;
 
       try {
+        // 다른 요청이 이미 갱신을 끝낸 뒤 옛 토큰의 401이 늦게 도착한 경우: 다시 갱신하지 않고 저장된 토큰으로 재시도
+        const currentAccessToken = await secureStorage.getItem('accessToken');
+        const sentAuthorization = originalRequest.headers.Authorization;
+        if (currentAccessToken && sentAuthorization && sentAuthorization !== `Bearer ${currentAccessToken}`) {
+          processQueue(null, currentAccessToken);
+          originalRequest.headers.Authorization = `Bearer ${currentAccessToken}`;
+          return apiClient(originalRequest);
+        }
+
         const storedRefreshToken = await secureStorage.getItem('refreshToken');
 
         // 저장된 refreshToken이 없으면(미로그인) 갱신 시도 없이 원래 401 에러 그대로 전달
@@ -105,7 +115,8 @@ apiClient.interceptors.response.use(
         const refreshResponse = await axios.post(
           `${BASE_URL}/auth/token/refresh`,
           { refreshToken: storedRefreshToken },
-          { headers: { 'Content-Type': 'application/json' } },
+          // 순수 axios는 apiClient의 timeout을 물려받지 않는다. 응답이 없으면 대기열 전체가 멈추므로 직접 지정
+          { headers: { 'Content-Type': 'application/json' }, timeout: 10000 },
         );
 
         const { accessToken: newAccessToken, refreshToken: newRefreshToken } =
@@ -117,11 +128,15 @@ apiClient.interceptors.response.use(
         processQueue(null, newAccessToken);
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return apiClient(originalRequest);
-      } catch (refreshError) {
-        // Refresh Token도 만료 → 저장된 토큰 전부 삭제 (로그인 화면으로 이동은 각 화면에서 처리)
+      } catch (refreshError: any) {
         processQueue(refreshError, null);
-        await secureStorage.removeItem('accessToken');
-        await secureStorage.removeItem('refreshToken');
+        // 서버가 Refresh Token을 거절(4xx)한 경우만 토큰 삭제 (로그인 화면으로 이동은 각 화면에서 처리)
+        // 네트워크 오류·타임아웃·5xx는 일시적일 수 있으므로 세션을 유지한다
+        const status = refreshError.response?.status;
+        if (status >= 400 && status < 500) {
+          await secureStorage.removeItem('accessToken');
+          await secureStorage.removeItem('refreshToken');
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
