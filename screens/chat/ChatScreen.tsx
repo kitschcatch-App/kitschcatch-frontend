@@ -21,6 +21,7 @@ import { launchImageLibrary, launchCamera, Asset, ImagePickerResponse } from 're
 import { chatAPI } from '../../api/apiClient';
 import { useChatSocket, ChatMessageResponse } from '../../hooks/useChatSocket';
 import { getMockChatRoomDetail, getMockMessages, MOCK_MY_USER_ID, mockDelay } from '../../api/mockData';
+import { appendMessage, confirmSentMessage, mergeHistory } from '../../utils/chatMessages';
 import { useMockMode } from '../../contexts/MockModeContext';
 import ErrorView from '../../components/ErrorView';
 import ReportBlockMenu from '../../components/ReportBlockMenu';
@@ -107,6 +108,32 @@ const ChatScreen = ({ route, navigation }: Props) => {
     isRead: raw.isRead,
   }), []);
 
+  // 메시지 이력 전체 조회 (입장 시, 소켓 구독 직후)
+  const fetchHistory = useCallback(async (userId: number): Promise<Message[]> => {
+    const rawData = (await chatAPI.getMessages(chatRoomId)).data;
+    // 서버 응답 형태에 따른 메시지 배열 추출
+    // 지원 형태: 직접 배열 / { data: [...] } / { data: { content: [...] } } / { content: [...] }
+    const body: ChatMessageResponse[] =
+      Array.isArray(rawData)                  ? rawData :
+      Array.isArray(rawData?.data)            ? rawData.data :
+      Array.isArray(rawData?.data?.content)   ? rawData.data.content :
+      Array.isArray(rawData?.content)         ? rawData.content :
+      [];
+    return body.map((m) => toMessage(m, userId));
+  }, [chatRoomId, toMessage]);
+
+  // 이력을 다시 조회해 현재 목록에 합친다. 실패하면 현재 목록을 유지하고 다음 재연결 때 다시 시도한다
+  const syncHistory = useCallback(async (isActive: () => boolean = () => true) => {
+    const userId = myUserIdRef.current;
+    if (userId === null) return;
+    try {
+      const history = await fetchHistory(userId);
+      if (isActive()) setMessages((prev) => mergeHistory(prev, history));
+    } catch (e) {
+      console.error('메시지 이력 재조회 실패:', e);
+    }
+  }, [fetchHistory]);
+
   // 초기 데이터 로딩: userId, 상품 정보, 메시지 이력
   useEffect(() => {
     const init = async () => {
@@ -125,35 +152,20 @@ const ChatScreen = ({ route, navigation }: Props) => {
           const userId = stored ? Number(stored) : null;
           myUserIdRef.current = userId;
 
-          const [detailRes, messagesRes] = await Promise.all([
+          const [detailRes, history] = await Promise.all([
             chatAPI.getChatRoomDetail(chatRoomId),
-            chatAPI.getMessages(chatRoomId),
+            userId !== null ? fetchHistory(userId) : null,
           ]);
 
-          console.log('[Chat] userId:', userId);
-          console.log('[Chat] messagesRes.data:', JSON.stringify(messagesRes.data)?.slice(0, 500));
-
           const detailBody = detailRes.data?.data ?? detailRes.data;
-
-          // 서버 응답 형태에 따른 메시지 배열 추출
-          // 지원 형태: 직접 배열 / { data: [...] } / { data: { content: [...] } } / { content: [...] }
-          const rawData = messagesRes.data;
-          const messagesBody: ChatMessageResponse[] =
-            Array.isArray(rawData)                  ? rawData :
-            Array.isArray(rawData?.data)            ? rawData.data :
-            Array.isArray(rawData?.data?.content)   ? rawData.data.content :
-            Array.isArray(rawData?.content)         ? rawData.content :
-            [];
-
-          console.log('[Chat] messagesBody length:', messagesBody.length);
 
           setProductInfo({
             postTitle: detailBody.postTitle,
             postThumbnailImageUrl: detailBody.postThumbnailImageUrl,
           });
 
-          if (userId !== null) {
-            setMessages(messagesBody.map((m) => toMessage(m, userId)));
+          if (history) {
+            setMessages(history);
           } else {
             console.warn('[Chat] userId is null — messages not rendered');
           }
@@ -170,11 +182,12 @@ const ChatScreen = ({ route, navigation }: Props) => {
     };
 
     init();
-  }, [chatRoomId, isMockMode, toMessage]);
+  }, [chatRoomId, isMockMode, toMessage, fetchHistory]);
 
   // WebSocket 연결 (초기 데이터 로딩 완료 후, mock 모드 제외)
   useEffect(() => {
     if (isLoading || isMockMode) return;
+    let active = true;
 
     connect({
       chatRoomId,
@@ -183,7 +196,7 @@ const ChatScreen = ({ route, navigation }: Props) => {
         if (userId === null) return;
         // 본인 메시지는 낙관적 업데이트로 이미 추가했으므로 서버 에코 무시
         if (msg.senderId === userId) return;
-        setMessages((prev) => [...prev, toMessage(msg, userId)]);
+        setMessages((prev) => appendMessage(prev, toMessage(msg, userId)));
         sendReadReceipt(chatRoomId);
       },
       // 상대가 읽으면 서버가 내 미확인 메시지를 모두 읽음 처리하므로 내 메시지 전체를 읽음으로 바꾼다
@@ -192,10 +205,15 @@ const ChatScreen = ({ route, navigation }: Props) => {
         if (data.readCount === 0 || data.readerId === myUserIdRef.current) return;
         setMessages((prev) => prev.map((m) => (m.sender === 'me' ? { ...m, isRead: true } : m)));
       },
+      // 구독을 먼저 하고 이력을 조회해야 그 사이에 온 메시지가 빠지지 않는다
+      onSubscribed: () => syncHistory(() => active),
     });
 
-    return () => disconnect();
-  }, [isLoading, isMockMode, chatRoomId, connect, disconnect, sendReadReceipt, toMessage]);
+    return () => {
+      active = false;
+      disconnect();
+    };
+  }, [isLoading, isMockMode, chatRoomId, connect, disconnect, sendReadReceipt, toMessage, syncHistory]);
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -228,11 +246,15 @@ const ChatScreen = ({ route, navigation }: Props) => {
 
     if (!isMockMode) {
       try {
-        await chatAPI.sendTextMessage(chatRoomId, text);
+        const res = await chatAPI.sendTextMessage(chatRoomId, text);
+        const messageId: number | undefined = res.data?.data?.messageId;
+        if (messageId !== undefined) setMessages((prev) => confirmSentMessage(prev, tempId, messageId));
       } catch (e) {
         console.error('메시지 전송 실패:', e);
         setMessages((prev) => prev.filter((m) => m.messageId !== tempId));
         setErrorMsg(ERROR_MESSAGES.CHAT.SEND_FAILED);
+        // 타임아웃이어도 서버에는 저장됐을 수 있으므로, 사용자가 중복 전송하지 않도록 실제 이력을 보여준다
+        syncHistory();
       }
     }
   };
@@ -294,7 +316,7 @@ const ChatScreen = ({ route, navigation }: Props) => {
       // Step 3 응답으로 UI 반영 (WebSocket 에코는 senderId 필터로 무시되므로 중복 없음)
       const userId = myUserIdRef.current;
       if (userId !== null) {
-        setMessages((prev) => [...prev, toMessage(savedMsg, userId)]);
+        setMessages((prev) => appendMessage(prev, toMessage(savedMsg, userId)));
       }
     } catch (e) {
       console.error('이미지 전송 실패:', e);

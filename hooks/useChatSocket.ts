@@ -37,13 +37,15 @@ type ConnectOptions = {
   chatRoomId: number;
   onMessage: (msg: ChatMessageResponse) => void;
   onReadUpdate?: (data: ChatReadResponse) => void;
+  // 구독 직후 호출 (첫 연결·재연결 모두). 끊긴 동안 온 메시지는 서버가 다시 보내주지 않으므로 여기서 이력을 재조회한다
+  onSubscribed?: () => void;
 };
 
 export const useChatSocket = () => {
   const clientRef = useRef<Client | null>(null);
   const tokenRef = useRef<string | null>(null);
 
-  const connect = useCallback(({ chatRoomId, onMessage, onReadUpdate }: ConnectOptions) => {
+  const connect = useCallback(({ chatRoomId, onMessage, onReadUpdate, onSubscribed }: ConnectOptions) => {
     const client = new Client({
       webSocketFactory: () => new SockJS(WS_BASE_URL),
       reconnectDelay: 5000,
@@ -70,6 +72,8 @@ export const useChatSocket = () => {
         if (client.connected) {
           client.publish({ destination: `/pub/chat-rooms/${chatRoomId}/read` });
         }
+
+        onSubscribed?.();
       },
     });
 
